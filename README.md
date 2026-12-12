@@ -45,7 +45,39 @@ RGB scattering coefficients are spatially averaged and concatenated with normali
 
 <!-- RESULTS_START -->
 
-The reference paper reports approximately 98% average accuracy under its own protocol. Independent scores are not available until the CPU benchmark completes. The workflow publishes measured tables and plots here after successful execution.
+The following scores were measured by the notebook pipeline on CPU. The paper reports 98% average accuracy on its own three datasets and protocol; these scores are not directly comparable.
+
+| Dataset | Selected model | Test accuracy | Macro F1 |
+|---|---|---:|---:|
+| KTH-TIPS | Scattering XGB | 83.89% | 0.843 |
+| DTD | Fusion RF | 32.39% | 0.308 |
+
+### KTH-TIPS
+
+With the same SVM classifier, fusion changes validation macro F1 by -1.2 percentage points relative to the better individual descriptor. Adding PCA to the fused XGBoost pipeline changes it by -3.4 points.
+LBP + scattering + PCA has the smallest average accuracy drop at maximum corruption severity (30.8 points). With five examples per class, Scattering achieves the highest mean test accuracy (61.1%) among the prespecified configurations.
+
+![Validation benchmark](results/kth/validation.png)
+
+![Robustness](results/kth/robustness.png)
+
+![Learning curve](results/kth/learning.png)
+
+[Confusion matrix](results/kth/confusion.png) | [Raw metrics](results/kth/) | [Executed notebooks](results/kth/notebooks/)
+
+
+### DTD
+
+With the same SVM classifier, fusion changes validation macro F1 by +2.8 percentage points relative to the better individual descriptor. Adding PCA to the fused XGBoost pipeline changes it by +1.1 points.
+LBP has the smallest average accuracy drop at maximum corruption severity (15.1 points). With five examples per class, LBP + scattering SVM achieves the highest mean test accuracy (17.1%) among the prespecified configurations.
+
+![Validation benchmark](results/dtd/validation.png)
+
+![Robustness](results/dtd/robustness.png)
+
+![Learning curve](results/dtd/learning.png)
+
+[Confusion matrix](results/dtd/confusion.png) | [Raw metrics](results/dtd/) | [Executed notebooks](results/dtd/notebooks/)
 
 <!-- RESULTS_END -->
 

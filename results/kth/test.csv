@@ -1,0 +1,2 @@
+model,accuracy,macro_f1,inference_ms
+Scattering XGB,0.8388888888888889,0.8428909925833376,0.015971083333315365
