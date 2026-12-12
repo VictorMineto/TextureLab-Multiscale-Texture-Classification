@@ -1,0 +1,79 @@
+name: CPU texture benchmark
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/benchmark.yml'
+      - 'texturelab.py'
+      - 'download_data.py'
+      - '01_EDA.ipynb'
+      - '02_Experiments.ipynb'
+      - 'requirements.txt'
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        dataset: [kth, dtd]
+    env:
+      TEXTURELAB_DATASET: ${{ matrix.dataset }}
+      OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q
+      - run: python download_data.py "$TEXTURELAB_DATASET"
+      - name: Execute notebooks
+        run: |
+          mkdir -p "results/$TEXTURELAB_DATASET/notebooks"
+          for notebook in 01_EDA 02_Experiments; do
+            jupyter nbconvert --to notebook --execute "$notebook.ipynb" --ExecutePreprocessor.timeout=-1 --output-dir="results/$TEXTURELAB_DATASET/notebooks"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.dataset }}
+          path: results/${{ matrix.dataset }}/
+          if-no-files-found: error
+  publish:
+    needs: benchmark
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: results-kth
+          path: results/kth
+      - uses: actions/download-artifact@v4
+        with:
+          name: results-dtd
+          path: results/dtd
+      - run: pip install pandas
+      - name: Publish measured results
+        run: |
+          python publish_results.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git add -f results/kth results/dtd
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish measured CPU benchmark results"
+            git push origin main
+          fi

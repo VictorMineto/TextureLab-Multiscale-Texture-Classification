@@ -6,7 +6,7 @@ Can fixed mathematical image descriptors classify textures with limited training
 
 Aydam et al., *Hybrid PCA–LBP and Wavelet Scattering Framework for Texture Classification in Color Images*, Journal of Imaging, 2026. [Paper](https://doi.org/10.3390/jimaging12080372).
 
-This is an independent adaptation of the paper's LBP, scattering, PCA and XGBoost approach, not an exact reproduction. The extensions are held-out scale evaluation, robustness to image degradation and learning with limited labels.
+This is an independent adaptation of the paper's LBP, scattering, PCA and XGBoost approach, not an exact reproduction. Unlike the paper's scattering of LBP-transformed channels, we apply scattering directly to RGB channels and fuse the descriptors. The extensions are held-out scale evaluation, robustness to image degradation and learning with limited labels.
 
 ## Data
 
@@ -43,15 +43,19 @@ RGB scattering coefficients are spatially averaged and concatenated with normali
 - Robustness to noise, blur, rotation, brightness and JPEG compression.
 - Learning curves with 5, 10, 20 and 40 labels per class over three random seeds.
 
-The reference paper reports approximately 98% average accuracy under its own protocol. No independent dataset scores have been measured in this repository yet. The experiment notebook generates CSV tables and figures in results/ when executed. Different splits and feature definitions mean scores should not be treated as a direct replication.
+<!-- RESULTS_START -->
+
+The reference paper reports approximately 98% average accuracy under its own protocol. Independent scores are not available until the CPU benchmark completes. The workflow publishes measured tables and plots here after successful execution.
+
+<!-- RESULTS_END -->
 
 ## Run
 
 Python 3.11 recommended. All computations use CPU.
 
 1. Install dependencies with pip install -r requirements.txt.
-2. Download original KTH-TIPS and DTD archives from the dataset pages. Extract so that data/KTH-TIPS contains the ten material folders and data/dtd contains images and labels. Keep original filenames.
+2. Run python download_data.py kth and python download_data.py dtd, or manually extract the official archives under data/KTH-TIPS and data/dtd.
 3. Run [01_EDA.ipynb](01_EDA.ipynb), then [02_Experiments.ipynb](02_Experiments.ipynb). Set NAME to kth or dtd and repeat for both datasets.
 4. Run python -m pytest for unit checks.
 
-Image descriptors are cached locally. Raw datasets and generated results are excluded from version control.
+Image descriptors are cached locally. Raw datasets and feature caches are excluded from version control. The CPU benchmark workflow publishes verified experiment outputs.

@@ -45,13 +45,10 @@ def dataset(name, fold=1):
         assert len(df) == 810 and df.label.nunique() == 10, 'Check KTH-TIPS directory layout'
         # Original filenames encode scale, pose and illumination.
         def scale_of(p):
-            match = re.search(r'(?:^|_)scale[_-]?(\d+)', p.stem, re.I)
+            match = re.search(r'(?:^|[_-])scale[_-]?(\d+)', p.stem, re.I)
             if match:
                 return int(match.group(1))
-            numbers = re.findall(r'\d+', p.stem)
-            if len(numbers) != 3:
-                raise ValueError(f'Cannot parse scale from {p.name}')
-            return int(numbers[0])
+            raise ValueError(f'Cannot parse scale from {p.name}')
         scale = df.path.map(scale_of)
         levels = sorted(scale.unique())
         assert len(levels) == 9, 'Expected nine scales; check original filenames'
@@ -170,6 +167,9 @@ CONFIGS = [
     ('LBP', ('lbp',), 'svm', False),
     ('Gabor', ('gabor',), 'svm', False),
     ('Scattering', ('scattering',), 'svm', False),
+    ('LBP + scattering SVM', ('lbp', 'scattering'), 'svm', False),
+    ('LBP XGB', ('lbp',), 'xgb', False),
+    ('Scattering XGB', ('scattering',), 'xgb', False),
     ('LBP + scattering', ('lbp', 'scattering'), 'xgb', False),
     ('LBP + scattering + PCA', ('lbp', 'scattering'), 'xgb', True),
     ('Fusion SVM', ('lbp', 'gabor', 'scattering'), 'svm', True),
