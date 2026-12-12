@@ -1,93 +1,97 @@
 # TextureLab
 
-Can fixed mathematical image descriptors classify textures with limited training data? I built this project to connect multiscale signal processing with statistical learning and investigate CPU-only alternatives to deep neural networks.
+Can texture classification work without training a neural network?
 
-## Reference
+I developed this project to study how mathematical image descriptors can be combined with classical machine learning. All experiments run on CPU.
 
-Aydam et al., *Hybrid PCA–LBP and Wavelet Scattering Framework for Texture Classification in Color Images*, Journal of Imaging, 2026. [Paper](https://doi.org/10.3390/jimaging12080372).
+## Scientific reference
 
-This is an independent adaptation of the paper's LBP, scattering, PCA and XGBoost approach, not an exact reproduction. Unlike the paper's scattering of LBP-transformed channels, we apply scattering directly to RGB channels and fuse the descriptors. The extensions are held-out scale evaluation, robustness to image degradation and learning with limited labels.
+[Aydam et al., Hybrid PCA-LBP and Wavelet Scattering Framework for Texture Classification in Color Images, Journal of Imaging, 2026](https://doi.org/10.3390/jimaging12080372).
+
+The paper combines local binary patterns (LBP), wavelet scattering, PCA and XGBoost. This project adapts the method by extracting scattering coefficients directly from RGB images rather than from LBP-transformed channels. It then studies generalization to unseen scales, image degradation and limited training data.
 
 ## Data
 
-| Dataset | Images | Classes | Protocol |
+| Dataset | Images | Classes | Evaluation |
 |---|---:|---:|---|
-| [KTH-TIPS](https://www.csc.kth.se/cvap/databases/kth-tips/) | 810 | 10 | Hold out two scales for testing and one for validation |
-| [DTD](https://www.robots.ox.ac.uk/~vgg/data/dtd/) | 5,640 | 47 | Official train, validation and test split 1 |
+| [KTH-TIPS](https://www.csc.kth.se/cvap/databases/kth-tips/) | 810 | 10 | Two unseen scales |
+| [DTD](https://www.robots.ox.ac.uk/~vgg/data/dtd/) | 5,640 | 47 | Official split 1 |
 
-KTH-TIPS contains repeated views of the same materials. Its split measures generalization to unseen scales, not unseen specimens. DTD contains more diverse natural textures.
+KTH-TIPS contains materials photographed at different scales and lighting conditions. DTD contains more diverse textures from natural images. The KTH-TIPS split tests new scales of the same materials, not new physical specimens.
 
 ## Method
 
-Images are resized to 64 x 64. Four representations are compared: downsampled pixels, local binary patterns, Gabor filter statistics and wavelet scattering.
+Each image is resized to 64 × 64 pixels and converted into a vector of features.
 
-LBP encodes local intensity comparisons:
+- **Pixels:** downsampled grayscale intensities (baseline).
+- **LBP:** compares a pixel with its neighbors to describe local patterns. Uniform codes are summarized by normalized histograms.
+- **Gabor:** measures the response of oriented filters at different spatial frequencies.
+- **Wavelet scattering:** extracts multiscale features using fixed wavelets, without learning convolutional filters.
+
+The first two orders of the scattering transform are
 
 $$
-\mathrm{LBP}(x_c)=\sum_{p=0}^{P-1}2^p\mathbf{1}_{x_p\ge x_c}.
+S_1I=|I*\psi_{\lambda_1}|*\phi_J
 $$
 
-Scattering uses fixed wavelets and modulus operators:
-
 $$
-S_1I=|I*\psi_{\lambda_1}|*\phi_J,\qquad
-S_2I=\big||I*\psi_{\lambda_1}|*\psi_{\lambda_2}\big|*\phi_J.
+S_2I=\big||I*\psi_{\lambda_1}|*\psi_{\lambda_2}\big|*\phi_J
 $$
 
-RGB scattering coefficients are spatially averaged and concatenated with normalized LBP histograms. PCA optionally retains 95% of training variance. SVM, logistic regression, random forest and XGBoost are compared. Scaling and PCA are fitted inside each training pipeline.
+Here $\psi_{\lambda}$ is a wavelet, $\phi_J$ is a low-pass filter and $*$ denotes convolution. The modulus and averaging provide tolerance to small translations.
 
-## Experiments and results
+Features are concatenated, standardized and optionally reduced by PCA (95% of variance retained). Logistic regression, SVM, random forest and XGBoost are compared. Preprocessing is fitted on training data only.
 
-- Validation benchmark and descriptor ablation.
-- Held-out test accuracy, macro F1 and confusion matrix.
-- Robustness to noise, blur, rotation, brightness and JPEG compression.
-- Learning curves with 5, 10, 20 and 40 labels per class over three random seeds.
+## Results
 
 <!-- RESULTS_START -->
 
-The following scores were measured by the notebook pipeline on CPU. The paper reports 98% average accuracy on its own three datasets and protocol; these scores are not directly comparable.
+The best configuration is selected on the validation set and evaluated on the held-out test set.
 
-| Dataset | Selected model | Test accuracy | Macro F1 |
+| Dataset | Best model | Test accuracy | Macro F1 |
 |---|---|---:|---:|
-| KTH-TIPS | Scattering XGB | 83.89% | 0.843 |
-| DTD | Fusion RF | 32.39% | 0.308 |
+| KTH-TIPS | Scattering + XGBoost | 83.89% | 0.843 |
+| DTD | Feature fusion + random forest | 32.39% | 0.308 |
 
-### KTH-TIPS
+### Robustness and limited data
 
-With the same SVM classifier, fusion changes validation macro F1 by -1.2 percentage points relative to the better individual descriptor. Adding PCA to the fused XGBoost pipeline changes it by -3.4 points.
-LBP + scattering + PCA has the smallest average accuracy drop at maximum corruption severity (30.8 points). With five examples per class, Scattering achieves the highest mean test accuracy (61.1%) among the prespecified configurations.
+![KTH-TIPS robustness to image degradation](results/kth/robustness.png)
 
-![Validation benchmark](results/kth/validation.png)
+![DTD accuracy versus training examples per class](results/dtd/learning.png)
 
-![Robustness](results/kth/robustness.png)
+| Experiment | KTH-TIPS | DTD |
+|---|---:|---:|
+| LBP + scattering vs. best individual descriptor (SVM, validation macro F1) | -1.2 pp | +2.8 pp |
+| Adding PCA to LBP + scattering (XGBoost, validation macro F1) | -3.4 pp | +1.1 pp |
+| Best mean test accuracy with 5 images per class | 61.1% (Scattering + SVM) | 17.1% (LBP + scattering + SVM) |
 
-![Learning curve](results/kth/learning.png)
+Scattering is effective on controlled textures, while feature fusion is more useful on DTD. Adding PCA does not consistently improve performance. Robustness also depends on the dataset: the smallest average accuracy drop under the strongest corruptions is 30.8 points for LBP + scattering + PCA on KTH-TIPS, and 15.1 points for LBP on DTD.
 
-[Confusion matrix](results/kth/confusion.png) | [Raw metrics](results/kth/) | [Executed notebooks](results/kth/notebooks/)
+The paper reports approximately 98% average accuracy under a different protocol. Our results are not directly comparable.
 
-
-### DTD
-
-With the same SVM classifier, fusion changes validation macro F1 by +2.8 percentage points relative to the better individual descriptor. Adding PCA to the fused XGBoost pipeline changes it by +1.1 points.
-LBP has the smallest average accuracy drop at maximum corruption severity (15.1 points). With five examples per class, LBP + scattering SVM achieves the highest mean test accuracy (17.1%) among the prespecified configurations.
-
-![Validation benchmark](results/dtd/validation.png)
-
-![Robustness](results/dtd/robustness.png)
-
-![Learning curve](results/dtd/learning.png)
-
-[Confusion matrix](results/dtd/confusion.png) | [Raw metrics](results/dtd/) | [Executed notebooks](results/dtd/notebooks/)
+| Dataset | Validation | Confusion matrix | Robustness | Learning curve | Raw results |
+|---|---|---|---|---|---|
+| KTH-TIPS | [Plot](results/kth/validation.png) | [Plot](results/kth/confusion.png) | [Plot](results/kth/robustness.png) | [Plot](results/kth/learning.png) | [CSV](results/kth/) |
+| DTD | [Plot](results/dtd/validation.png) | [Plot](results/dtd/confusion.png) | [Plot](results/dtd/robustness.png) | [Plot](results/dtd/learning.png) | [CSV](results/dtd/) |
 
 <!-- RESULTS_END -->
 
-## Run
+## Notebooks
 
-Python 3.11 recommended. All computations use CPU.
+| Notebook | Source | KTH-TIPS (executed) | DTD (executed) |
+|---|---|---|---|
+| Exploratory data analysis | [EDA](01_EDA.ipynb) | [View](results/kth/notebooks/01_EDA.ipynb) | [View](results/dtd/notebooks/01_EDA.ipynb) |
+| Training and evaluation | [Experiments](02_Experiments.ipynb) | [View](results/kth/notebooks/02_Experiments.ipynb) | [View](results/dtd/notebooks/02_Experiments.ipynb) |
 
-1. Install dependencies with pip install -r requirements.txt.
-2. Run python download_data.py kth and python download_data.py dtd, or manually extract the official archives under data/KTH-TIPS and data/dtd.
-3. Run [01_EDA.ipynb](01_EDA.ipynb), then [02_Experiments.ipynb](02_Experiments.ipynb). Set NAME to kth or dtd and repeat for both datasets.
-4. Run python -m pytest for unit checks.
+## Reproduce
 
-Image descriptors are cached locally. Raw datasets and feature caches are excluded from version control. The CPU benchmark workflow publishes verified experiment outputs.
+Python 3.11, CPU only.
+
+```bash
+pip install -r requirements.txt
+python download_data.py kth
+python download_data.py dtd
+jupyter notebook
+```
+
+Open the EDA and experiment notebooks in order. Set `NAME` to `kth` or `dtd`, or use the `TEXTURELAB_DATASET` environment variable. The [GitHub Actions benchmark](../../actions) runs the full pipeline and publishes the measured outputs.
